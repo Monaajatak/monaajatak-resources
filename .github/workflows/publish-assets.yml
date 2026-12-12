@@ -18,6 +18,7 @@ env:
   QCF_TAR_SHA256: b87da2bb4dd020cbf0388c30af825233d0181e560595b0394ce41d6ef8b229ec
   TAFSIR_TAG: tafsir-v1
   TAFSIR_SOURCE_COMMIT: 692fe8ea0434f914c1150f7dfb36371eabc67e0d
+  HADITH_TAG: hadith-v1
 
 jobs:
   publish:
@@ -42,6 +43,19 @@ jobs:
           5241a2e0f87be760f323aa9818d52e9f06a930aca766c96ca013659bdeb704a3  ar-tafsir-ibn-kathir.db.gz
           EOF
 
+      - name: Check hadith books
+        # The app's copies (English text stripped), gzipped with `gzip -n -9`.
+        # The app pins the sha256 of the uncompressed JSON; these pin the
+        # exact download.
+        run: |
+          cp hadith/bukhari.json.gz hadith/muslim.json.gz .
+          sha256sum -c - <<'EOF'
+          8046a5fb4ca4cbcd053fbb05d59df39792eccab5a9859acaa6b06908abe0772e  bukhari.json.gz
+          019ebba4b52a82904bbedb782e377a685ff0cf12e60c44a251acecd8759e9897  muslim.json.gz
+          EOF
+          gzip -dc bukhari.json.gz | sha256sum | grep -q '^cf29a21a5abe4c432484c1b4ee6bd7c8d1bdc3b91efa79c1bf43d66536906a82 '
+          gzip -dc muslim.json.gz | sha256sum | grep -q '^9bc85ca3d5158d48841a84037087a5c9b237e5c10b5eea7cf8c742e8ba4ed07a '
+
       - name: Publish releases
         run: |
           publish() {
@@ -62,6 +76,10 @@ jobs:
             "Gzipped SQLite tafsir databases the app downloads on demand. Same files as dbs/ at $TAFSIR_SOURCE_COMMIT." \
             tafsir-as-saadi.db.gz ar-tafsir-ibn-kathir.db.gz
 
+          publish "$HADITH_TAG" "Hadith books v1" \
+            "Gzipped JSON of Sahih al-Bukhari and Sahih Muslim (Arabic only) that the app downloads the first time a book is opened. Same files as hadith/." \
+            bukhari.json.gz muslim.json.gz
+
       - name: Verify public download URLs
         run: |
           base="https://github.com/$GITHUB_REPOSITORY/releases/download"
@@ -69,8 +87,12 @@ jobs:
           curl -fsSL -o qcf-v4-fonts.tar "$base/$QCF_TAG/qcf-v4-fonts.tar"
           curl -fsSL -o tafsir-as-saadi.db.gz "$base/$TAFSIR_TAG/tafsir-as-saadi.db.gz"
           curl -fsSL -o ar-tafsir-ibn-kathir.db.gz "$base/$TAFSIR_TAG/ar-tafsir-ibn-kathir.db.gz"
+          curl -fsSL -o bukhari.json.gz "$base/$HADITH_TAG/bukhari.json.gz"
+          curl -fsSL -o muslim.json.gz "$base/$HADITH_TAG/muslim.json.gz"
           sha256sum -c - <<EOF
           $QCF_TAR_SHA256  qcf-v4-fonts.tar
           73fddc2e029d97e6481bb87ea5cd8c5cc6ee677a54e6b31cbde62398077aca53  tafsir-as-saadi.db.gz
           5241a2e0f87be760f323aa9818d52e9f06a930aca766c96ca013659bdeb704a3  ar-tafsir-ibn-kathir.db.gz
+          8046a5fb4ca4cbcd053fbb05d59df39792eccab5a9859acaa6b06908abe0772e  bukhari.json.gz
+          019ebba4b52a82904bbedb782e377a685ff0cf12e60c44a251acecd8759e9897  muslim.json.gz
           EOF
